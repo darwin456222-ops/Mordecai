@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Pets: Arcade Madness</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #090c10;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            transition: box-shadow 0.2s ease, background-color 0.3s ease;
+        }
+
+        body.combo-active {
+            box-shadow: inset 0 0 40px rgba(255, 165, 0, 0.6);
+        }
+
+        body.freeze-active {
+            box-shadow: inset 0 0 40px rgba(0, 210, 211, 0.6);
+            background: #07131f;
+        }
+
+        body.frenzy-active {
+            box-shadow: inset 0 0 50px rgba(255, 234, 0, 0.8);
+            background-color: #1a1a05;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .panel {
+            background: rgba(20, 27, 38, 0.85);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 2px solid #233044;
+            margin-bottom: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        #game-title { color: #ffb300; font-size: 28px; font-weight: bold; margin: 0; }
+        #score-board { color: #2ed573; font-size: 22px; font-weight: bold; }
+        #time-board { color: #ff4757; font-size: 22px; font-weight: bold; }
+        #high-score-board { color: #1e90ff; font-size: 16px; }
+        #combo-board { color: #ffa502; font-size: 20px; font-weight: bold; display: none; }
+        #frenzy-alert { color: #ffea00; font-size: 24px; font-weight: bold; text-align: center; display: none; text-shadow: 0 0 10px #ffea00; }
+
+        .target {
+            position: absolute;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transform: scale(0);
+            animation: growShrink 1.6s forwards linear;
+            box-shadow: 0 0 20px rgba(255,255,255,0.2);
+            border: 4px solid rgba(255,255,255,0.8);
+            overflow: hidden;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .target.yeyet-style {
+            border: 5px solid #ffea00 !important;
+            box-shadow: 0 0 35px #ffea00 !important;
+            animation: growShrinkYeyet 2s forwards linear !important;
+        }
+
+        .target.frenzy-target {
+            animation: frenzyGrow 3s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+        }
+
+        .special-content {
+            font-size: 35px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .target-text {
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 4px rgba(0,0,0,1);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 2px 6px;
+            border-radius: 10px;
+        }
+
+        @keyframes growShrink {
+            0% { transform: scale(0); opacity: 0; }
+            10% { transform: scale(1); opacity: 1; }
+            90% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        @keyframes growShrinkYeyet {
+            0% { transform: scale(0) rotate(0deg); opacity: 0; }
+            15% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+            85% { transform: scale(1.2) rotate(-10deg); opacity: 1; }
+            100% { transform: scale(0) rotate(0deg); opacity: 0; }
+        }
+
+        @keyframes frenzyGrow {
+            0% { transform: scale(0); opacity: 0; }
+            15% { transform: scale(1.6); opacity: 1; }
+            85% { transform: scale(1.6); opacity: 1; }
+            100% { transform: scale(1.6); opacity: 1; }
+        }
+
+        .pop-text {
+            position: absolute;
+            font-weight: bold;
+            font-size: 26px;
+            pointer-events: none;
+            animation: floatUp 0.6s forwards ease-out;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            z-index: 15;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-60px); opacity: 0; }
+        }
+
+        .shake {
+            animation: shakeAnim 0.15s 2;
+        }
+
+        @keyframes shakeAnim {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(0px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        #game-over {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(11, 14, 20, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            border: 3px solid #ffb300;
+            box-shadow: 0 0 30px rgba(255, 179, 0, 0.3);
+            z-index: 20;
+        }
+
+        #game-over h1 { color: #ff4757; margin-bottom: 10px; }
+        
+        button {
+            background: #2ed573;
+            border: none;
+            color: white;
+            padding: 12px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: 0.2s;
+        }
+
+        button:hover { transform: scale(1.05); background: #26af5f; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div class="panel" id="game-title">🐾 The Pets: Arcade</div>
+        <div class="panel">
+            <div id="score-board">Skor: 0</div>
+            <div id="combo-board">Kombo: x0</div>
+            <div id="time-board">Süre: 30</div>
+            <div id="high-score-board">En Yüksek: 0</div>
+        </div>
+        <div id="frenzy-alert">⚡ ŞİMŞEK MODU! ⚡</div>
+    </div>
+
+    <div id="game-over">
+        <h1>Oyun Bitti!</h1>
+        <p id="final-score">Toplam Skor: 0</p>
+        <button onclick="startGame()">Tekrar Oyna</button>
+    </div>
+
+    <script>
+        let score = 0;
+        let timeLeft = 30;
+        let combo = 0;
+        let isFrozen = false;
+        let isFrenzy = false;
+        let nextFrenzyMilestone = 30; 
+        let gameInterval;
+        let targetInterval;
+        
+        const evcilHayvanlar = ['mini.dot.jpg', 'mini.gus.jpg', 'mini.squeak.jpg', 'mini.flip.jpg', 'mini.sugar.jpg'];
+        const renkler = ['#ff4757', '#2ed573', '#1e90ff', '#ffa502', '#9b59b6'];
+
+        let highScore = localStorage.getItem("petsHighScore") || 0;
+        document.getElementById('high-score-board').innerText = "En Yüksek: " + highScore;
+
+        function startGame() {
+            score = 0;
+            timeLeft = 30;
+            combo = 0;
+            isFrozen = false;
+            isFrenzy = false;
+            nextFrenzyMilestone = 30;
+            document.body.className = '';
+            
+            document.getElementById('score-board').innerText = "Skor: " + score;
+            document.getElementById('time-board').innerText = "Süre: " + timeLeft;
+            document.getElementById('combo-board').style.display = 'none';
+            document.getElementById('frenzy-alert').style.display = 'none';
+            document.getElementById('game-over').style.display = 'none';
+            
+            document.querySelectorAll('.target').forEach(t => t.remove());
+
+            clearInterval(gameInterval);
+            clearInterval(targetInterval);
+
+            gameInterval = setInterval(updateTime, 1000);
+            targetInterval = setInterval(createTarget, 550);
+        }
+
+        function updateTime() {
+            if (!isFrenzy) { 
+                timeLeft--;
+            }
+            document.getElementById('time-board').innerText = "Süre: " + timeLeft;
+            if (timeLeft <= 0) endGame();
+        }
+
+        function triggerScreenShake() {
+            document.body.classList.add('shake');
+            setTimeout(() => document.body.classList.remove('shake'), 300);
+        }
+
+        function createPopText(x, y, text, color) {
+            const pop = document.createElement('div');
+            pop.classList.add('pop-text');
+            pop.innerText = text;
+            pop.style.left = x + 'px';
+            pop.style.top = y + 'px';
+            pop.style.color = color;
+            document.body.appendChild(pop);
+            setTimeout(() => pop.remove(), 600);
+        }
+
+        function checkFrenzyMilestone() {
+            if (score >= nextFrenzyMilestone && !isFrenzy) {
+                activateFrenzyMode();
+                nextFrenzyMilestone += 30; 
+            }
+        }
+
+        // 🛠️ HATA DÜZELTİLEN YER BURASI: Normal döngü şimşek modundan sonra sıfırlanıp düzgünce yeniden başlıyor.
+        function activateFrenzyMode() {
+            isFrenzy = true;
+            clearInterval(targetInterval); // Eski normal döngüyü tamamen durdur
+            
+            document.body.classList.add('frenzy-active');
+            document.getElementById('frenzy-alert').style.display = 'block';
+
+            // Ekrandaki eski daireleri/bombaları temizle
+            document.querySelectorAll('.target').forEach(t => t.remove());
+
+            // 3 saniye boyunca çılgınca büyük petler doğur
+            let frenzySpawn = setInterval(() => {
+                createFrenzyTarget();
+            }, 220);
+
+            setTimeout(() => {
+                clearInterval(frenzySpawn); // Çılgın doğurmayı bitir
+                document.querySelectorAll('.target').forEach(t => t.remove()); // Şimşek modundan kalanları temizle
+                
+                isFrenzy = false;
+                document.body.classList.remove('frenzy-active');
+                document.getElementById('frenzy-alert').style.display = 'none';
+                
+                // 🚀 Normal oyunu hatasız bir şekilde yeniden başlat
+                targetInterval = setInterval(createTarget, 550);
+            }, 3000);
+        }
+
+        function createFrenzyTarget() {
+            const target = document.createElement('div');
+            target.classList.add('target', 'frenzy-target');
+            const size = 110; 
+            const x = Math.random() * (window.innerWidth - size);
+            const y = Math.random() * (window.innerHeight - size);
+
+            target.style.width = size + 'px';
+            target.style.height = size + 'px';
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+
+            const secilenResim = evcilHayvanlar[Math.floor(Math.random() * evcilHayvanlar.length)];
+            target.style.backgroundImage = `url('${secilenResim}')`;
+            target.style.borderColor = '#ffea00';
+            target.innerHTML = `<span class="target-text" style="position: absolute; bottom: 5px; color:#ffea00;">⚡ FRENZY ⚡</span>`;
+
+            target.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                score += 3; 
+                const rect = target.getBoundingClientRect();
+                createPopText(rect.left + size/2, rect.top, '+3 ⚡', '#ffea00');
+                document.getElementById('score-board').innerText = "Skor: " + score;
+                target.remove();
+            });
+
+            setTimeout(() => target.remove(), 2500);
+            document.body.appendChild(target);
+        }
+
+        function createTarget() {
+            if (isFrenzy) return; 
+
+            const target = document.createElement('div');
+            target.classList.add('target');
+
+            const chance = Math.random();
+            let type = 'pet'; 
+
+            if (chance > 0.96) {
+                type = 'yeyet';   
+            } else if (chance > 0.88) {
+                type = 'freeze';  
+            } else if (chance > 0.78) {
+                type = 'time';    
+            } else if (chance > 0.60) {
+                type = 'bomb';    
+            }
+
+            let size = Math.floor(Math.random() * 31) + 80; 
+            const x = Math.random() * (window.innerWidth - size);
+            const y = Math.random() * (window.innerHeight - size);
+
+            if (type === 'yeyet') size = 100; 
+
+            target.style.width = size + 'px';
+            target.style.height = size + 'px';
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+
+            if (isFrozen && type !== 'yeyet') {
+                target.style.animationDuration = '3.2s';
+            }
+
+            if (type === 'pet') {
+                const secilenResim = evcilHayvanlar[Math.floor(Math.random() * evcilHayvanlar.length)];
+                target.style.backgroundImage = `url('${secilenResim}')`;
+                target.style.borderColor = renkler[Math.floor(Math.random() * renkler.length)];
+                target.innerHTML = `<span class="target-text" style="position: absolute; bottom: 5px;">THE PETS</span>`;
+            } else if (type === 'yeyet') {
+                target.classList.add('yeyet-style');
+                target.style.backgroundImage = "url('mini.yeyet.png')";
+                target.innerHTML = `<span class="target-text" style="position: absolute; bottom: 5px; color:#ffea00; border:1px solid #ffea00;">✨ GIZEMLI ✨</span>`;
+            } else if (type === 'bomb') {
+                target.style.backgroundColor = '#1e1e24';
+                target.style.borderColor = '#ff4757';
+                target.innerHTML = `<div class="special-content"><span>💣</span><span class="target-text" style="color:#ff4757;">BOOM!</span></div>`;
+            } else if (type === 'time') {
+                target.style.backgroundColor = '#00d2d3';
+                target.style.borderColor = '#fff';
+                target.innerHTML = `<div class="special-content"><span>⏳</span><span class="target-text" style="color:#fff;">+3 SN</span></div>`;
+            } else if (type === 'freeze') {
+                target.style.backgroundColor = '#0a3d62';
+                target.style.borderColor = '#3c6382';
+                target.innerHTML = `<div class="special-content"><span>❄️</span><span class="target-text" style="color:#00d2d3;">YAVAŞLAT</span></div>`;
+            }
+
+            target.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                const rect = target.getBoundingClientRect();
+                const clickX = rect.left + size/2;
+                const clickY = rect.top;
+
+                if (type === 'pet') {
+                    combo++;
+                    let pts = combo >= 5 ? 4 : 2;
+                    score += pts;
+                    createPopText(clickX, clickY, `+${pts} ${combo >= 5 ? '🔥' : ''}`, '#2ed573');
+                    
+                    if(combo >= 5) {
+                        document.body.classList.add('combo-active');
+                        document.getElementById('combo-board').style.display = 'block';
+                        document.getElementById('combo-board').innerText = `Kombo: x${combo}! 🔥`;
+                    }
+                    checkFrenzyMilestone();
+                } else if (type === 'yeyet') {
+                    score += 10;
+                    createPopText(clickX, clickY, '+10 YEYET! ✨', '#ffea00');
+                    document.querySelectorAll('.target').forEach(t => {
+                        if (t.innerHTML.includes('💣')) t.remove();
+                    });
+                    checkFrenzyMilestone();
+                } else {
+                    combo = 0;
+                    document.body.classList.remove('combo-active');
+                    document.getElementById('combo-board').style.display = 'none';
+
+                    if (type === 'bomb') {
+                        score = Math.max(0, score - 5);
+                        timeLeft = Math.max(0, timeLeft - 3);
+                        createPopText(clickX, clickY, '-5 💣', '#ff4757');
+                        triggerScreenShake();
+                    } else if (type === 'time') {
+                        timeLeft += 3;
+                        createPopText(clickX, clickY, '+3 Sn ⏳', '#00d2d3');
+                    } else if (type === 'freeze') {
+                        activateFreeze();
+                        createPopText(clickX, clickY, 'BUZ GÜCÜ! ❄️', '#00d2d3');
+                    }
+                }
+
+                document.getElementById('score-board').innerText = "Skor: " + score;
+                document.getElementById('time-board').innerText = "Süre: " + timeLeft;
+                target.remove();
+            });
+
+            target.addEventListener('animationend', () => {
+                if (type === 'pet' || type === 'yeyet') {
+                    combo = 0;
+                    document.body.classList.remove('combo-active');
+                    document.getElementById('combo-board').style.display = 'none';
+                }
+                target.remove();
+            });
+
+            document.body.appendChild(target);
+        }
+
+        function activateFreeze() {
+            isFrozen = true;
+            document.body.classList.add('freeze-active');
+            setTimeout(() => {
+                isFrozen = false;
+                document.body.classList.remove('freeze-active');
+            }, 4000);
+        }
+
+        function endGame() {
+            clearInterval(gameInterval);
+            clearInterval(targetInterval);
+            document.querySelectorAll('.target').forEach(t => t.remove());
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem("petsHighScore", highScore);
+                document.getElementById('high-score-board').innerText = "En Yüksek: " + highScore;
+            }
+
+            document.getElementById('final-score').innerText = "Toplam Skor: " + score;
+            document.getElementById('game-over').style.display = 'block';
+        }
+
+        startGame();
+    </script>
+</body>
+</html>
